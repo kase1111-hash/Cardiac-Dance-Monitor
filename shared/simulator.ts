@@ -1,12 +1,16 @@
 /**
- * Simulation mode — generates synthetic PPI streams for the five validated
- * rhythm dances. Used as the primary development/testing environment.
+ * Simulation mode — generates synthetic PPI streams for four of the five
+ * dances (The Sway has no scenario). Used as the primary development/testing
+ * environment. NOTE: the dance centroids were fitted to these generators'
+ * output, so a simulated scenario matching its dance shows the pipeline is
+ * self-consistent — not that it recognises real rhythms.
  *
  * Each scenario produces PPI values (in ms) that, when fed through the torus
  * pipeline, should yield the expected dance identification.
  */
 
-export type RhythmScenario = 'nsr' | 'chf' | 'af' | 'pvc' | 'transition';
+export const RHYTHM_SCENARIOS = ['nsr', 'chf', 'af', 'pvc', 'transition'] as const;
+export type RhythmScenario = typeof RHYTHM_SCENARIOS[number];
 
 interface SimulatorConfig {
   scenario: RhythmScenario;

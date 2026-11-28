@@ -1,8 +1,8 @@
 /**
  * PPG processor — combines Butterworth bandpass + peak detection.
  *
- * Pipeline: raw red channel → bandpass filter → peak detection → PPI output.
- * Per SPEC Section 1.4.
+ * Pipeline: intensity (inverted for raw camera light) → bandpass filter →
+ * peak detection → PPI output. Per SPEC Section 1.4.
  */
 import { ButterworthBandpass } from './butterworth-filter';
 import { PeakDetector } from './peak-detector';
@@ -23,6 +23,18 @@ export interface PPGProcessorOptions {
    * the gate off.
    */
   minAmplitude?: number;
+  /**
+   * The input is raw light intensity, in which each pulse is a DIP: blood
+   * absorbs light, so a fingertip over the camera gets darker at systole.
+   * The peak detector looks for maxima, so a raw camera signal must be
+   * flipped first. On it unflipped, the detector tracked the flat
+   * end-of-diastole plateau instead of the systolic peak: on real finger
+   * PPG from 22 people (PhysioNet pulse-transit-time-ppg) that missed 18% of
+   * beats, added 27% extra ones and put 53% of intervals more than 20 ms
+   * off, versus 0.7% / 1.3% / 6% once flipped. Leave false for sources that
+   * already send an upright pleth waveform (the Innovo oximeter).
+   */
+  invert?: boolean;
 }
 
 export class PPGProcessor {
@@ -31,6 +43,7 @@ export class PPGProcessor {
   private peakCount = 0;
   private lastPeakTimestamp: number | null = null;
   private readonly minAmplitude: number;
+  private readonly invert: boolean;
   private readonly recent: number[] = [];
   private readonly recentCap: number;
 
@@ -44,17 +57,19 @@ export class PPGProcessor {
     this.filter = new ButterworthBandpass(PPG_LOW_CUTOFF, PPG_HIGH_CUTOFF, sampleRate);
     this.detector = new PeakDetector(PPI_MIN); // 300ms minimum
     this.minAmplitude = options.minAmplitude ?? 0;
+    this.invert = options.invert ?? false;
     this.recentCap = Math.max(4, Math.round(sampleRate * 2));
   }
 
   /**
-   * Process one camera frame's red channel mean intensity.
+   * Process one sample: a camera frame's red-channel mean, or one oximeter
+   * waveform sample.
    *
-   * @param redMean - Mean red channel intensity (0-255)
-   * @param timestampMs - Frame timestamp in milliseconds
+   * @param value - Intensity (0-255); flipped first when `invert` is set
+   * @param timestampMs - Sample timestamp in milliseconds
    */
-  processFrame(redMean: number, timestampMs: number): void {
-    const filtered = this.filter.process(redMean);
+  processFrame(value: number, timestampMs: number): void {
+    const filtered = this.filter.process(this.invert ? -value : value);
     if (this.minAmplitude > 0) {
       this.recent.push(filtered);
       if (this.recent.length > this.recentCap) this.recent.shift();

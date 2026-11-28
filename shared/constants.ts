@@ -13,10 +13,14 @@ export const TORUS_WINDOW = 60;      // beats in rolling window
 export const KAPPA_WINDOW = 60;      // beats for κ median/Gini computation
 export const DANCE_UPDATE_INTERVAL = 10; // beats between dance re-identification
 
-// Dance centroids — calibrated against the fixed-normalization pipeline.
-// Derived from 10 trials × 200 beats per scenario through the actual
-// toAngle(PPI_MIN, PPI_MAX) → mengerCurvature → gini/spread pipeline.
-// Original Paper IV centroids used different normalization bounds.
+// Dance centroids — fitted to the app's own SIMULATED rhythms, not to people.
+// Each is the mean of 10 runs × 200 beats of one shared/simulator.ts scenario
+// (nsr, chf, af, pvc) through the fixed-normalization toAngle(PPI_MIN,
+// PPI_MAX) → mengerCurvature → gini/spread pipeline. The Sway has no
+// simulator scenario; its centroid was set by hand. The `clinical` tags are
+// the rhythms the Cardiac Torus papers associate with each dance — replaying
+// real PhysioNet recordings through this pipeline showed the labels do not
+// reliably identify them (see README "Validation status").
 export const DANCE_CENTROIDS = [
   { name: 'The Waltz',     clinical: 'NSR', kappa: 7.7,  gini: 0.338, spread: 0.33 },
   { name: 'The Lock-Step', clinical: 'CHF', kappa: 33.3, gini: 0.306, spread: 0.04 },

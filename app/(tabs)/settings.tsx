@@ -108,6 +108,16 @@ export default function SettingsScreen() {
           ))}
         </View>
 
+        {sourceType === 'simulated' && (
+          <View style={styles.infoBox}>
+            <Text style={styles.infoText}>
+              A built-in rhythm generator for demos — nothing is measured from
+              you, and the Monitor says so while it runs. Choose Innovo or
+              Camera to see your own pulse; the app remembers the choice.
+            </Text>
+          </View>
+        )}
+
         {sourceType === 'ble_innovo' && (
           <View style={styles.infoBox}>
             <Text style={styles.infoText}>
@@ -273,9 +283,11 @@ export default function SettingsScreen() {
           <Text style={styles.aboutText}>
             Cardiac Dance Monitor v1.0.0{'\n'}
             Research prototype — not a medical device.{'\n'}
-            The method was validated retrospectively on 9,917 ECG records
-            across 6 databases. Pulse-derived (PPG) intervals are not yet
-            formally validated.
+            The dance labels and change alerts are not validated: the
+            reference shapes were fitted to this app's simulated rhythms,
+            and on real recordings they do not reliably match the rhythms
+            they are named after. Treat the readings as a picture of your
+            beat-to-beat pattern, not as health information.
             {devMode ? '\n\nDeveloper mode enabled.' : ''}
           </Text>
         </TouchableOpacity>

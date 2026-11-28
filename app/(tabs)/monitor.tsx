@@ -16,7 +16,7 @@ import {
   TouchableOpacity, AppState, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import Svg, { Polyline } from 'react-native-svg';
 import {
   startChestAccel, stopChestAccel, clearAccelBuffer,
@@ -25,7 +25,7 @@ import {
 import {
   getBreathRate, getLatestIBI, getFilteredZForDisplay,
 } from '../../src/sensors/respiratory';
-import { useSimulatedPulseOx } from '../../src/hooks/use-simulated-pulse-ox';
+import { useSimulatedPulseOx, SCENARIO_LABELS } from '../../src/hooks/use-simulated-pulse-ox';
 import { useCameraPPG } from '../../src/hooks/use-camera-ppg';
 import { useInnovoPulseOx } from '../../src/ble/use-innovo-pulse-ox';
 import { useMonitorPipeline } from '../../src/hooks/use-monitor-pipeline';
@@ -58,7 +58,19 @@ import type { Session } from '../../src/session/session-types';
 /** Sessions shorter than this are not worth a History row. */
 const MIN_SESSION_BEATS = 10;
 
+/**
+ * Change banners in simulated mode. The sensor wording ("Your rhythm
+ * pattern has shifted... Consider checking with your provider") is
+ * nonsense for a generated rhythm, and must never read as a verdict on the
+ * user's own heart.
+ */
+const SIMULATED_ALERT_TEXT = {
+  alert: 'Simulated rhythm shifted from its learned baseline. This is a demo of change detection, not your heart.',
+  recovery: 'Simulated rhythm returned to its learned baseline.',
+} as const;
+
 export default function MonitorScreen() {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const torusSize = Math.min(width - 32, 300);
   const {
@@ -376,7 +388,7 @@ export default function MonitorScreen() {
 
       // Auto-start session on first valid PPI
       if (!sessionStarted.current) {
-        startSession();
+        startSession(sourceType);
         sessionStarted.current = true;
       }
 
@@ -412,7 +424,7 @@ export default function MonitorScreen() {
         bpm: snap.bpm,
         pi_percent: sourceType === 'ble_innovo' ? ble.perfusionIndex : null,
         dance_name: snap.danceMatch?.name ?? null,
-        dance_confidence: snap.danceMatch ? Math.round(snap.danceMatch.confidence * 100) : null,
+        dance_match_share_pct: snap.danceMatch ? Math.round(snap.danceMatch.confidence * 100) : null,
         kappa: snap.kappaMedian,
         gini: snap.gini,
         sigma: snap.spread,
@@ -573,6 +585,24 @@ export default function MonitorScreen() {
           </Text>
         </View>
 
+        {/* Simulated mode must never pass for a measurement of the user. */}
+        {sourceType === 'simulated' && (
+          <TouchableOpacity
+            style={styles.simBanner}
+            onPress={() => router.navigate('/settings')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Simulated data, not your pulse. Opens Settings to choose a sensor."
+          >
+            <Text style={styles.simBannerTitle}>SIMULATED HEART — NOT YOUR PULSE</Text>
+            <Text style={styles.simBannerText}>
+              Everything on this screen comes from the app's built-in
+              {' '}{SCENARIO_LABELS[simulatedScenario] ?? simulatedScenario} rhythm generator.
+              Tap to choose the Innovo oximeter or the camera in Settings.
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {/* Header: connection + signal quality */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -618,7 +648,9 @@ export default function MonitorScreen() {
             onPress={() => setActiveAlert(null)}
             activeOpacity={0.85}
           >
-            <Text style={styles.alertBannerText}>{activeAlert.message}</Text>
+            <Text style={styles.alertBannerText}>
+              {sourceType === 'simulated' ? SIMULATED_ALERT_TEXT[activeAlert.type] : activeAlert.message}
+            </Text>
             <Text style={styles.alertBannerDismiss}>Tap to dismiss</Text>
           </TouchableOpacity>
         )}
@@ -794,6 +826,28 @@ const styles = StyleSheet.create({
     padding: 8,
     marginBottom: 12,
     alignItems: 'center',
+  },
+  simBanner: {
+    backgroundColor: '#2e1065',
+    borderColor: '#a855f7',
+    borderWidth: 2,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  simBannerTitle: {
+    color: '#f5f3ff',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+  simBannerText: {
+    color: '#ddd6fe',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
+    textAlign: 'center',
   },
   disclaimerText: {
     color: '#f59e0b',

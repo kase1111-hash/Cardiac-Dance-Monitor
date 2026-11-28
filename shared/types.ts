@@ -14,7 +14,8 @@ export interface TorusPoint {
 
 export interface DanceMatch {
   name: string;          // "The Waltz", "The Lock-Step", etc.
-  confidence: number;    // 0-1
+  /** Match share 0-1: share of summed inverse centroid distances. Not a probability. */
+  confidence: number;
   runnerUp: string;
   runnerUpConfidence: number;
   kappaMedian: number;
