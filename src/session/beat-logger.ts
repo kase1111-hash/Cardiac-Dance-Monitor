@@ -17,7 +17,8 @@ export interface BeatLogRow {
   bpm: number | null;
   pi_percent: number | null;
   dance_name: string | null;
-  dance_confidence: number | null;
+  /** Nearest dance's share of summed inverse centroid distances, 0-100. Not a confidence. */
+  dance_match_share_pct: number | null;
   kappa: number;
   gini: number;
   sigma: number;
@@ -29,7 +30,7 @@ export interface BeatLogRow {
   ibi_ms: number | null;
 }
 
-const CSV_HEADER = 'timestamp,beat_number,ppi_ms,source,spo2,bpm,pi_percent,dance_name,dance_confidence,kappa,gini,sigma,theta1,theta2,trail_length,motion_artifact,breath_rate,ibi_ms';
+const CSV_HEADER = 'timestamp,beat_number,ppi_ms,source,spo2,bpm,pi_percent,dance_name,dance_match_share_pct,kappa,gini,sigma,theta1,theta2,trail_length,motion_artifact,breath_rate,ibi_ms';
 
 /**
  * Quote a CSV field if it contains a comma, quote or newline (RFC 4180).
@@ -94,7 +95,7 @@ class BeatLogger {
         r.bpm ?? '',
         r.pi_percent ?? '',
         r.dance_name ?? '',
-        r.dance_confidence != null ? Math.round(r.dance_confidence) : '',
+        r.dance_match_share_pct != null ? Math.round(r.dance_match_share_pct) : '',
         r.kappa.toFixed(3),
         r.gini.toFixed(4),
         r.sigma.toFixed(3),

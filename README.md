@@ -2,10 +2,10 @@
 
 **See your heartbeat's dance on a $15 pulse oximeter.**
 
-Your heart doesn't just beat — it dances. Map consecutive pulse intervals onto a flat torus, compute the geodesic curvature, and identify whether your heart is waltzing (healthy sinus), lock-stepping (heart failure), swaying (supraventricular), moshing (atrial fibrillation), or stumbling (ectopic beats). The math is 20 lines of code. It runs on a $5 chip. The display is a postage stamp with a donut on it.
+Your heart doesn't just beat — it dances. Map consecutive pulse intervals onto a flat torus, compute the geodesic curvature, and match the pattern to one of five named shapes: the Waltz, Lock-Step, Sway, Mosh Pit and Stumble. The Cardiac Torus research associates these with healthy sinus rhythm, heart failure, supraventricular arrhythmia, atrial fibrillation and ectopic beats — **in this app those associations are not validated** (see [Validation status](#validation-status)). The math is 20 lines of code. It runs on a $5 chip. The display is a postage stamp with a donut on it.
 
 > **⚠️ RESEARCH PROTOTYPE — NOT A MEDICAL DEVICE**
-> This software has been validated retrospectively on ECG databases (9,917 records, 6 databases). PPG-derived pulse intervals have not been formally validated for torus analysis. This does not diagnose medical conditions. If you experience chest pain, shortness of breath, or dizziness, seek medical attention immediately.
+> **The dance labels and change alerts are not validated and are not health information.** The Cardiac Torus papers report retrospective ECG validation of the research method, but this app does not use the papers' centroids: its five dance centroids were fitted to the app's own simulated rhythms. Replaying real recordings through the app's pipeline showed the labels do not reliably identify the rhythms they are named after (see [Validation status](#validation-status)). This does not diagnose medical conditions. If you experience chest pain, shortness of breath, or dizziness, seek medical attention immediately.
 
 ---
 
@@ -16,14 +16,14 @@ The system answers three questions in real time:
 | # | Question | How it's answered | Update rate |
 |---|----------|-------------------|-------------|
 | **1** | **Is it dancing?** | Consistent pulse intervals detected in a 10-beat window | Every beat |
-| **2** | **Which dance?** | Nearest-neighbor to empirical centroids in (κ, Gini, spread) space | Every 10 beats |
+| **2** | **Which dance?** | Nearest of five centroids in (κ, Gini, spread) space — fitted to simulated rhythms, not validated | Every 10 beats |
 | **3** | **Has it changed?** | Mahalanobis distance from personal baseline. 6σ = notice, 12σ = alert | Every 10 beats |
 
-Question 3 is the primary product value: continuous, low-cost detection of rhythm deviation from YOUR normal pattern. Question 2 provides geometric context. Question 1 is the safety gate.
+Question 3 is the intended product value: continuous, low-cost detection of rhythm deviation from YOUR normal pattern. Question 2 provides geometric context. Question 1 is the safety gate. On real recordings, neither question 2 nor question 3 is yet reliable — see [Validation status](#validation-status).
 
 ### The Five Dances
 
-From Paper IV of the Cardiac Torus series, validated on 300 classified recordings:
+As reported in Paper IV of the Cardiac Torus series (300 classified recordings):
 
 | Dance | Clinical | κ | Gini | What it looks like on T² |
 |-------|----------|---|------|--------------------------|
@@ -33,10 +33,11 @@ From Paper IV of the Cardiac Torus series, validated on 300 classified recording
 | 🟣 **The Mosh Pit** | Atrial Fibrillation | 3.3 | 0.512 | Chaotic scatter — no repeating pattern |
 | 🟡 **The Stumble** | PVCs / VA | 1.2 | 0.567 | Waltz + sudden launches from ectopic beats |
 
-> The κ/Gini values above are the **Paper IV** figures. The running app uses
-> its own centroids (in `shared/constants.ts`), empirically re-calibrated
-> through the app's fixed-normalization pipeline — they differ from the paper
-> because of the normalization step. Same five dances, app-specific numbers.
+> The κ/Gini values above are the **Paper IV** figures; the running app does
+> not use them. Its centroids (`shared/constants.ts`) were fitted to the app's
+> own rhythm simulator (`shared/simulator.ts`): each is the mean of 10 runs ×
+> 200 beats of one simulated scenario, and The Sway — which has no simulator
+> scenario — was set by hand. No recording of a person was used.
 
 ---
 
@@ -52,8 +53,11 @@ From Paper IV of the Cardiac Torus series, validated on 300 classified recording
 **Three data sources:** simulated rhythms, an Innovo iP900BP-B Bluetooth
 pulse oximeter, or the phone's rear camera as a PPG sensor. Simulated mode
 runs on any build; the two sensors need a development or preview build (see
-[BUILD.md](BUILD.md)). The baseline and session history persist across
-restarts via AsyncStorage; simulated and sensor baselines are kept separately.
+[BUILD.md](BUILD.md)). The chosen source, the baseline and session history
+persist across restarts via AsyncStorage; simulated and sensor baselines are
+kept separately. A first launch starts in simulated mode: while it is
+selected the Monitor shows a **SIMULATED HEART — NOT YOUR PULSE** banner, and
+simulated sessions are labeled as such in History and in every export.
 
 ---
 
@@ -239,9 +243,12 @@ cardiac-dance-monitor/
 ```
 
 Core math lives in `shared/` with no React or native dependencies, so it runs
-under Jest directly (`npm test` — 416 tests across torus math, dance
+under Jest directly (`npm test` — 440+ tests across torus math, dance
 matching, baseline, change detection, PPG pipeline, storage, and the
-app-startup safety net).
+app-startup safety net). The PPG tests use physiologically shaped pulses
+(`src/__tests__/helpers/realistic-ppg.ts`) delivered the way the sensors
+deliver them; the dance-matching tests replay the simulator, so they check
+self-consistency, not clinical meaning.
 
 ---
 
@@ -262,7 +269,7 @@ s = (a+b+c)/2
 
 // Dance identification
 nearest centroid in (κ_median, Gini, spread) space
-confidence = (1/d_best) / Σ(1/d_i)
+match share = (1/d_best) / Σ(1/d_i)   // relative closeness, not a probability
 
 // Change detection
 Mahalanobis distance from personal baseline
@@ -286,12 +293,35 @@ Mahalanobis distance from personal baseline
 
 ## The PPG-to-Torus Gap
 
-PPG-derived pulse intervals (PPI) are not identical to ECG-derived RR intervals. The pulse transit time (PTT) adds a delay of 150–300 ms, and PTT varies with blood pressure and autonomic tone. However, the torus maps consecutive interval PAIRS — and beat-to-beat PTT variability (2–5 ms) is small relative to RR interval variability (20–100 ms). The curvature geometry is preserved.
+PPG-derived pulse intervals (PPI) are not identical to ECG-derived RR intervals. The pulse transit time (PTT) adds a delay of 150–300 ms, and PTT varies from beat to beat with blood pressure and autonomic tone. That variation is **not** small for this method. In 22 healthy, seated adults (PhysioNet *Pulse Transit Time PPG Dataset*: 500 Hz finger PPG with an ECG reference), pulse intervals differed from ECG intervals by about 6 ms (robust SD) even with ideal timing, and per-person PTT variability had a median SD of 7.6 ms (range 3.6–31 ms). Curvature is driven by the smallest beat-to-beat steps, and adding 5 ms of timing noise to ECG beat times was enough to erase the Lock-Step pattern of heart-failure recordings (see [Validation status](#validation-status)). The geometry is not preserved for low-variability rhythms.
 
 **What needs formal validation:**
+- The dances themselves, on ECG recordings of people — before any PPG question (see [Validation status](#validation-status))
 - PPG vs ECG torus feature comparison (κ, Gini) using simultaneous recordings
-- Datasets available: PPG-DaLiA (15 subjects), WESAD (15 subjects), MIMIC-III (thousands of patients)
-- If PPG-derived dance identification matches ECG-derived, the entire Paper I validation transfers
+- Datasets available: PPG-DaLiA (15 subjects), WESAD (15 subjects), MIMIC-III (thousands of patients), PhysioNet Pulse Transit Time PPG (22 subjects)
+
+---
+
+## Validation status
+
+**The dance labels are not validated, and the change alerts are not reliable on real recordings.**
+
+- **What the centroids are.** The five centroids the app matches against (`shared/constants.ts`) are the mean features of the app's own simulator scenarios (`shared/simulator.ts`), 10 runs × 200 beats each; The Sway was set by hand. The dance-matching tests (`src/__tests__/pipeline-simulator-consistency.test.ts`) replay that same simulator, so they confirm the pipeline is self-consistent, not that it recognizes real rhythms.
+- **Real recordings.** An offline check replayed annotated PhysioNet recordings through the app's own pipeline (`PipelineCore`, quality gate included) using ECG-derived beat times — the best case for this method. Share of 60-beat windows showing each dance:
+
+  | Real rhythm (PhysioNet database) | What the dance card showed |
+  |---|---|
+  | Healthy, 72 people, ~24 h each (nsr2db, nsrdb) | Waltz 78%, Sway 17%, Lock-Step 3% |
+  | Heart failure, 44 people (chf2db, chfdb) | **Waltz 48%**, Lock-Step 29%, Sway 13%, Uncertain 9% |
+  | Atrial fibrillation, 25 recordings (afdb, AF episodes) | **Sway 61%**, Mosh Pit 28% |
+  | ≥10% ventricular ectopic beats (mitdb) | Sway 38%, Uncertain 27%, Mosh Pit 18%, Waltz 10%, **Stumble 8%** |
+
+- **What the dance actually tracks.** Across sinus-rhythm windows, κ follows RMSSD (rank correlation −0.93) and spread is SDNN rescaled (r = 0.9995). The dance is mostly a reading of *how much* beat-to-beat variability there is: low → Lock-Step, typical → Waltz, high → Sway. A healthy person's card changed name about 24 times an hour over a normal day, and 64 of 72 healthy people were shown "Lock-Step" at some point.
+- **Timing sensitivity.** Adding 5 ms (SD) of random error to each ECG beat time turned 14 of 15 heart-failure recordings (chfdb) from mostly Lock-Step to mostly Waltz.
+- **Change detection.** 45 of 72 healthy people got at least one "rhythm pattern has shifted" alert during an ordinary day (median 2 per day, worst 32). In 8 of 20 recordings that go from sinus rhythm into atrial fibrillation, the app never showed "Changed" during the AF.
+- **Finger PPG through the app** (22 healthy adults, seated, ECG reference). Innovo-style path: beat intervals within 10.6 ms (SD) of ECG, 1.2% of beats missed, and the dance matched the same person's ECG-derived dance in 80% of windows. Camera path: 12.8 ms, 0.7% missed, 78%. These are after two fixes — the camera signal is now inverted before peak detection, and Bluetooth samples are timed by the oximeter's reconstructed sample clock instead of their arrival time; before them the camera path missed 18% of beats, added 27% phantom ones and matched in 25% of windows.
+
+Caveats: three of the databases store beat times at 128 Hz; the Holter recordings are ambulatory; the AF beat annotations are unaudited QRS detections; the PPG subjects are young and healthy and were sitting still; the replay harness is not part of this repository.
 
 ---
 
@@ -321,6 +351,11 @@ PPG-derived pulse intervals (PPI) are not identical to ECG-derived RR intervals.
 ---
 
 ## Use Cases
+
+> These are the uses the project is aiming at once the method is validated on
+> people. The current app cannot support them — for example, real atrial
+> fibrillation mostly shows as The Sway, not The Mosh Pit (see
+> [Validation status](#validation-status)).
 
 - **Personal rhythm awareness** — Learn what your normal heart pattern looks like. Notice when it changes.
 - **AF burden tracking** — Log Mosh Pit episodes with timestamps and durations. Share with your cardiologist.

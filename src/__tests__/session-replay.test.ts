@@ -189,7 +189,7 @@ describe('Beat CSV round-trip', () => {
         bpm: 75,
         pi_percent: 5.4,
         dance_name: 'The Waltz',
-        dance_confidence: 88,
+        dance_match_share_pct: 88,
         kappa: 7.7,
         gini: 0.338,
         sigma: 0.33,

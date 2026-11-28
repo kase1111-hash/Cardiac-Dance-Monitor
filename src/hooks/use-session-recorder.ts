@@ -10,7 +10,7 @@
  */
 import { useRef, useCallback, useState } from 'react';
 import type { DanceMatch } from '../../shared/types';
-import type { Session, RawBeat } from '../session/session-types';
+import type { Session, RawBeat, SessionSource } from '../session/session-types';
 import { RAW_BEAT_CAP } from '../session/session-types';
 
 interface SessionRecorderState {
@@ -24,6 +24,8 @@ interface SessionRecorderState {
 interface SessionData {
   id: string;
   startTime: number;
+  /** Data source for the whole session (a source change ends the session). */
+  source: SessionSource;
   beatCount: number;
   /** Beats seen per dance name — decides the dominant dance. */
   danceBeats: Record<string, number>;
@@ -56,12 +58,13 @@ export function useSessionRecorder() {
 
   const sessionData = useRef<SessionData | null>(null);
 
-  const startSession = useCallback(() => {
+  const startSession = useCallback((source: SessionSource) => {
     const now = Date.now();
     const id = `session-${now}`;
     sessionData.current = {
       id,
       startTime: now,
+      source,
       beatCount: 0,
       danceBeats: {},
       danceTransitions: [],
@@ -193,6 +196,7 @@ export function useSessionRecorder() {
       id: sd.id,
       startTime: sd.startTime,
       endTime: now,
+      source: sd.source,
       dominantDance,
       beatCount: sd.beatCount,
       changeEvents: [...sd.changeEvents],

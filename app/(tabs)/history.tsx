@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { sessionStore } from '../../src/session/session-store-instance';
 import type { Session } from '../../src/session/session-types';
+import { sessionSourceOf } from '../../src/session/session-source';
 import { getDanceColor, getDanceEmoji } from '../../shared/dance-colors';
 
 const store = sessionStore;
@@ -64,6 +65,7 @@ export default function HistoryScreen() {
     const duration = formatDuration(item.endTime - item.startTime);
     const color = getDanceColor(item.dominantDance);
     const emoji = getDanceEmoji(item.dominantDance);
+    const simulated = sessionSourceOf(item) === 'simulated';
 
     return (
       <TouchableOpacity
@@ -73,7 +75,10 @@ export default function HistoryScreen() {
       >
         <Text style={styles.emoji}>{emoji}</Text>
         <View style={styles.sessionInfo}>
-          <Text style={[styles.danceName, { color }]}>{item.dominantDance}</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.danceName, { color }]}>{item.dominantDance}</Text>
+            {simulated && <Text style={styles.simBadge}>SIMULATED</Text>}
+          </View>
           <Text style={styles.sessionMeta}>
             {formatDate(item.startTime)} • {duration} • {item.beatCount} beats
           </Text>
@@ -165,6 +170,23 @@ const styles = StyleSheet.create({
   },
   sessionInfo: {
     flex: 1,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  simBadge: {
+    color: '#f5f3ff',
+    backgroundColor: '#6b21a8',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   danceName: {
     fontSize: 16,

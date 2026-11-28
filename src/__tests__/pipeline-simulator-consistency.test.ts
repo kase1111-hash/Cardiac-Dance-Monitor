@@ -1,6 +1,15 @@
 /**
- * CLINICAL VALIDATION — every rhythm must be identified correctly through the
- * REAL shipping pipeline, quality gate included.
+ * SIMULATOR SELF-CONSISTENCY — every simulated rhythm must still be matched
+ * to its dance through the REAL shipping pipeline, quality gate included.
+ *
+ * WHAT THIS IS NOT
+ * ----------------
+ * This file used to be titled "clinical validation". It is not one: the dance
+ * centroids were fitted to these same simulator scenarios, so a scenario
+ * matching its dance shows the gating and normalization reproduce them — it
+ * says nothing about recognising real rhythms. Replaying real PhysioNet
+ * recordings through this pipeline showed the labels do NOT reliably match
+ * the rhythms they are named after (README "Validation status").
  *
  * WHY THIS FILE EXISTS
  * --------------------
@@ -70,7 +79,7 @@ const EXPECTED: Record<string, string> = {
   pvc: 'The Stumble',
 };
 
-describe('Clinical validation through the real shipping pipeline', () => {
+describe('Simulator self-consistency through the real shipping pipeline', () => {
   for (const [scenario, expectedDance] of Object.entries(EXPECTED)) {
     test(`${scenario.toUpperCase()} is identified as "${expectedDance}" (gate applied)`, async () => {
       for (const seed of SEEDS) {

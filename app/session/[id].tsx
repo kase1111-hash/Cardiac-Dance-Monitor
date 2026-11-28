@@ -10,6 +10,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { sessionStore } from '../../src/session/session-store-instance';
 import type { Session } from '../../src/session/session-types';
+import {
+  sessionSourceOf, sessionSourceLabel, SIMULATED_SESSION_NOTICE,
+} from '../../src/session/session-source';
 import { shareAsCSV, shareAsPDF, shareAsRawCSV } from '../../src/session/share-session';
 import { getDanceColor, getDanceEmoji } from '../../shared/dance-colors';
 
@@ -94,6 +97,7 @@ export default function SessionDetailScreen() {
   const emoji = getDanceEmoji(session.dominantDance);
   const rawCount = session.rawBeats?.length ?? session.rawBeatCount ?? 0;
   const hasRaw = rawCount > 0;
+  const source = sessionSourceOf(session);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -107,8 +111,15 @@ export default function SessionDetailScreen() {
           <View style={styles.headerText}>
             <Text style={[styles.danceName, { color }]}>{session.dominantDance}</Text>
             <Text style={styles.date}>{formatDateTime(session.startTime)}</Text>
+            <Text style={styles.date}>Source: {sessionSourceLabel(source)}</Text>
           </View>
         </View>
+
+        {source === 'simulated' && (
+          <View style={styles.simBanner}>
+            <Text style={styles.simBannerText}>{SIMULATED_SESSION_NOTICE}</Text>
+          </View>
+        )}
 
         {/* Summary stats */}
         <View style={styles.statsGrid}>
@@ -243,6 +254,20 @@ const styles = StyleSheet.create({
     color: '#64748b',
     fontSize: 13,
     marginTop: 2,
+  },
+  simBanner: {
+    backgroundColor: '#2e1065',
+    borderColor: '#a855f7',
+    borderWidth: 2,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+  },
+  simBannerText: {
+    color: '#f5f3ff',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   statsGrid: {
     flexDirection: 'row',

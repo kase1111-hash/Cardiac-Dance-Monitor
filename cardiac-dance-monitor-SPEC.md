@@ -276,8 +276,8 @@ CHANGE_NOTICE_SIGMA in `shared/constants.ts` for the data.
 Central element. Shows:
 - Emoji (🟢🔴🔵🟣🟡) sized 48px
 - Dance name in large bold text, colored by dance
-- Confidence percentage below
-- Runner-up in small muted text
+- ~~Confidence percentage below~~ *Superseded:* one line saying it is the nearest of five unvalidated reference shapes, with no percentage — the match score is a relative closeness share, not a confidence (see `src/display/dance-caption.ts`)
+- Runner-up in small muted text (name only)
 - Change status indicator in top-right corner: ✓ (normal), △ (notice), ! (alert)
 
 If `confidence < CONFIDENCE_UNCERTAIN`: show grey "?" emoji with "Uncertain" label.

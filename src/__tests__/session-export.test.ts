@@ -165,7 +165,7 @@ describe('SessionExporter.toRawCSV', () => {
     const csv = SessionExporter.toRawCSV(SESSION_WITH_RAW);
     const lines = csv.split('\n');
     expect(lines[0]).toBe(
-      'timestamp_ms,ppi_ms,source,raw_ppg,spo2,device_bpm,kappa,gini,spread,dance,confidence,baseline_distance,trail_length',
+      'timestamp_ms,ppi_ms,source,raw_ppg,spo2,device_bpm,kappa,gini,spread,dance,match_share_pct,baseline_distance,trail_length',
     );
   });
 

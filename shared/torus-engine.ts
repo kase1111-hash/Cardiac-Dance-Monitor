@@ -1,7 +1,9 @@
 /**
  * Torus math engine — canonical implementations from Cardiac Torus research.
  * These functions are shared between the phone app (Tier 1) and ESP32 firmware (Tier 2).
- * DO NOT OPTIMIZE — these are validated against 9,917 ECG records (Papers I and IV).
+ * DO NOT OPTIMIZE — they follow the definitions in the Cardiac Torus papers,
+ * which report validation on 9,917 ECG records. This app's dance labels built
+ * on them are not validated (see shared/constants.ts).
  */
 
 const TWO_PI = 2 * Math.PI;

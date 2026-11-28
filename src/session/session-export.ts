@@ -9,6 +9,7 @@
  * are handled by the UI layer, not this module.
  */
 import type { Session } from './session-types';
+import { sessionSourceOf, sessionSourceLabel, SIMULATED_SESSION_NOTICE } from './session-source';
 
 function formatTimestamp(ms: number): string {
   return new Date(ms).toISOString();
@@ -29,7 +30,7 @@ export class SessionExporter {
     const lines: string[] = [];
 
     // Summary header
-    lines.push('Session ID,Start Time,End Time,Duration,Dominant Dance,Beat Count,BPM Mean,Kappa Median,Gini Mean');
+    lines.push('Session ID,Start Time,End Time,Duration,Dominant Dance,Beat Count,BPM Mean,Kappa Median,Gini Mean,Source');
     lines.push([
       session.id,
       formatTimestamp(session.startTime),
@@ -40,6 +41,7 @@ export class SessionExporter {
       session.summaryStats.bpmMean,
       session.summaryStats.kappaMedian,
       session.summaryStats.giniMean,
+      sessionSourceLabel(sessionSourceOf(session)),
     ].join(','));
 
     lines.push('');
@@ -85,6 +87,8 @@ export class SessionExporter {
    * Generate HTML representation for PDF export (via expo-print).
    */
   static toHTML(session: Session): string {
+    const source = sessionSourceOf(session);
+    const simulated = source === 'simulated';
     const changeRows = session.changeEvents.length === 0
       ? '<tr><td colspan="5">No change events</td></tr>'
       : session.changeEvents.map(e => `
@@ -112,6 +116,7 @@ export class SessionExporter {
   <style>
     body { font-family: -apple-system, Helvetica, Arial, sans-serif; padding: 20px; color: #1a1a2e; }
     h1 { font-size: 20px; margin-bottom: 4px; }
+    .simulated { background: #f3e8ff; border: 2px solid #7e22ce; padding: 10px 12px; border-radius: 4px; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: #581c87; }
     .disclaimer { background: #fff3cd; border: 1px solid #ffc107; padding: 8px 12px; border-radius: 4px; margin-bottom: 16px; font-size: 11px; color: #856404; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
     th, td { border: 1px solid #dee2e6; padding: 6px 8px; text-align: left; font-size: 12px; }
@@ -125,13 +130,18 @@ export class SessionExporter {
   </style>
 </head>
 <body>
-  <h1>Rhythm Session Report</h1>
-  <div class="disclaimer">RESEARCH PROTOTYPE — Not a medical device. This report is for informational purposes only.</div>
+  <h1>${simulated ? 'Simulated Session (Demo Data)' : 'Rhythm Session Report'}</h1>
+  ${simulated ? `<div class="simulated">SIMULATED DATA — ${SIMULATED_SESSION_NOTICE}</div>` : ''}
+  <div class="disclaimer">RESEARCH PROTOTYPE — Not a medical device. Dance labels are not validated on real recordings. This report is for informational purposes only.</div>
 
   <div class="stat-grid">
     <div class="stat-item">
       <div class="stat-label">Session ID</div>
       <div class="stat-value">${session.id}</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">Source</div>
+      <div class="stat-value">${sessionSourceLabel(source)}</div>
     </div>
     <div class="stat-item">
       <div class="stat-label">Duration</div>
@@ -195,7 +205,7 @@ export class SessionExporter {
    */
   static toRawCSV(session: Session): string {
     const lines: string[] = [];
-    const header = 'timestamp_ms,ppi_ms,source,raw_ppg,spo2,device_bpm,kappa,gini,spread,dance,confidence,baseline_distance,trail_length';
+    const header = 'timestamp_ms,ppi_ms,source,raw_ppg,spo2,device_bpm,kappa,gini,spread,dance,match_share_pct,baseline_distance,trail_length';
     lines.push(header);
 
     const beats = session.rawBeats ?? [];

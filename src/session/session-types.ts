@@ -2,6 +2,9 @@
  * Session data types — per SPEC Section 7.
  */
 
+/** Which data source recorded a session (mirrors DataSourceType). */
+export type SessionSource = 'simulated' | 'ble_innovo' | 'camera';
+
 /** One row per detected beat for research-grade raw export. */
 export interface RawBeat {
   timestamp_ms: number;
@@ -14,6 +17,10 @@ export interface RawBeat {
   gini: number;
   spread: number;
   dance: string;
+  /**
+   * The dance's match share (0-1): its share of summed inverse centroid
+   * distances. Exported as `match_share_pct` — it is not a confidence.
+   */
   confidence: number;
   baseline_distance: number | null;
   trail_length: number;
@@ -26,6 +33,11 @@ export interface Session {
   id: string;
   startTime: number;
   endTime: number;
+  /**
+   * Data source that recorded the session. Absent on sessions saved before
+   * it was recorded — use sessionSourceOf(), which falls back to the beats.
+   */
+  source?: SessionSource;
   dominantDance: string;
   beatCount: number;
   changeEvents: {
