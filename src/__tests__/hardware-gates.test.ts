@@ -7,7 +7,7 @@
  */
 import { PPGProcessor } from '../camera/ppg-processor';
 import { BLEPPGHandler } from '../ble/ble-ppg-handler';
-import { CAMERA_MIN_PULSE_AMPLITUDE, VALIDATION_PEAKS } from '../hooks/use-camera-ppg';
+import { VALIDATION_PEAKS, createCameraPPGProcessor } from '../hooks/use-camera-ppg';
 
 /** Deterministic pseudo-random generator so runs are reproducible. */
 function lcg(seed: number): () => number {
@@ -21,10 +21,14 @@ function lcg(seed: number): () => number {
 function runProcessor(
   signal: (tSec: number) => number,
   seconds: number,
-  minAmplitude: number,
+  gated: boolean,
 ): number[] {
   const fps = 30;
-  const processor = new PPGProcessor(fps, { minAmplitude });
+  // Gated = the shipping camera configuration (amplitude gate + inversion);
+  // ungated = the same polarity with the gate disabled.
+  const processor = gated
+    ? createCameraPPGProcessor()
+    : new PPGProcessor(fps, { minAmplitude: 0, invert: true });
   const ppis: number[] = [];
   // Mirror the hook: beats are only surfaced once the pulse is validated,
   // which also hides the filter's start-up transient.
@@ -44,16 +48,16 @@ describe('camera amplitude gate', () => {
     // gate must hold at 1 LSB with margin. (Frames darker than the red-level
     // floor never reach the processor at all — see useCameraPPG.)
     const rnd = lcg(11);
-    const bright = runProcessor(() => 200 + (rnd() - 0.5) * 2, 30, CAMERA_MIN_PULSE_AMPLITUDE);
+    const bright = runProcessor(() => 200 + (rnd() - 0.5) * 2, 30, true);
     const rnd2 = lcg(29);
-    const mid = runProcessor(() => 150 + (rnd2() - 0.5) * 1, 30, CAMERA_MIN_PULSE_AMPLITUDE);
+    const mid = runProcessor(() => 150 + (rnd2() - 0.5) * 1, 30, true);
     expect(bright.length).toBe(0);
     expect(mid.length).toBe(0);
   });
 
   test('the same noise DOES produce beats with the gate off (regression guard)', () => {
     const rnd = lcg(11);
-    const ungated = runProcessor(() => 200 + (rnd() - 0.5) * 2, 30, 0);
+    const ungated = runProcessor(() => 200 + (rnd() - 0.5) * 2, 30, false);
     expect(ungated.length).toBeGreaterThan(10);
   });
 
@@ -63,7 +67,7 @@ describe('camera amplitude gate', () => {
     const pulse = runProcessor(
       t => 190 + 3 * Math.sin(2 * Math.PI * 1.2 * t) + (rnd() - 0.5) * 1,
       30,
-      CAMERA_MIN_PULSE_AMPLITUDE,
+      true,
     );
     expect(pulse.length).toBeGreaterThanOrEqual(25);
     for (const ppi of pulse) {

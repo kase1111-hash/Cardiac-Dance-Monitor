@@ -13,9 +13,14 @@
  *
  * Zero-run handling: When PPG value is 0 for >5 consecutive samples, peak
  * detection is paused and the processor resets when signal returns.
+ *
+ * Timing: samples are timed by the device's own sample clock (SampleClock),
+ * reconstructed from arrival times — never by arrival time itself, which
+ * carries Bluetooth batching and JS-thread delays into every beat interval.
  */
 import { PPGProcessor } from '../camera/ppg-processor';
 import { parseInnovoPacket, parsePPGPacket, type StatusPacket } from './ble-service';
+import { SampleClock } from './sample-clock';
 import { debugLog } from '../../shared/debug';
 
 /** Innovo raw PPG sample rate in Hz (measured from real device captures). */
@@ -24,8 +29,20 @@ export const INNOVO_PPG_SAMPLE_RATE = 28;
 /** Consecutive zero samples before we declare signal dropout. */
 const ZERO_RUN_THRESHOLD = 5;
 
+/**
+ * Peaks the processor must have seen since its last (re)start before an
+ * interval is passed on. Every restart — first connection, finger placed,
+ * dropout recovery, sample-clock discontinuity — resumes the waveform
+ * mid-beat, so the first "peak" is often the tail (diastolic wave) of the
+ * interrupted beat and the first interval is fabricated: replaying lost
+ * samples on a realistic pulse produced a 620 ms interval for an 830 ms
+ * beat. The first interval ends at peak 2, so peak 3 is the first trusted.
+ */
+const FIRST_TRUSTED_PEAK = 3;
+
 export class BLEPPGHandler {
   private processor: PPGProcessor;
+  private clock: SampleClock;
   private _fingerPresent = false;
   private sampleCount = 0;
   private consecutiveZeros = 0;
@@ -48,6 +65,7 @@ export class BLEPPGHandler {
    */
   constructor(sampleRate: number = INNOVO_PPG_SAMPLE_RATE) {
     this.processor = new PPGProcessor(sampleRate);
+    this.clock = new SampleClock(sampleRate);
     this.wireOnPPI();
   }
 
@@ -56,7 +74,8 @@ export class BLEPPGHandler {
    * Discriminates packet type by length and routes accordingly.
    *
    * @param data - Raw notification bytes (2 bytes: raw PPG, 13 bytes: status)
-   * @param timestampMs - Notification arrival timestamp in milliseconds
+   * @param timestampMs - When the notification reached JS (Date.now()). Used
+   *   only to reconstruct the device's sample clock, not as the sample time.
    */
   handleNotification(data: Uint8Array, timestampMs: number): void {
     const packet = parseInnovoPacket(data);
@@ -105,7 +124,18 @@ export class BLEPPGHandler {
   /**
    * Process a raw PPG sample (from either new or legacy packet format).
    */
-  private handleRawPPG(fingerPresent: boolean, intensity: number, timestampMs: number): void {
+  private handleRawPPG(fingerPresent: boolean, intensity: number, arrivalMs: number): void {
+    // Every raw packet is one tick of the device's sample clock — finger-off
+    // and zero samples included — so stamp before any early return.
+    const { t: timestampMs, discontinuity } = this.clock.stamp(arrivalMs);
+    if (discontinuity) {
+      // Link stalled or samples were lost: an interval measured across this
+      // point would be fabricated. Restart beat detection.
+      debugLog('BLE_CLOCK: discontinuity — restarting beat detection');
+      this.processor.reset();
+      this.wireOnPPI();
+    }
+
     // Track finger presence transitions
     if (fingerPresent !== this._fingerPresent) {
       this.updateFingerPresence(fingerPresent);
@@ -161,6 +191,8 @@ export class BLEPPGHandler {
   /** Wire the onPPI callback through to the processor. */
   private wireOnPPI(): void {
     this.processor.onPPI = (ppi: number) => {
+      // Skip the interval that spans the partial first pulse after a restart.
+      if (this.processor.getConsecutivePeakCount() < FIRST_TRUSTED_PEAK) return;
       debugLog('BLE_PPI=' + ppi);
       if (this.onPPI) {
         this.onPPI(ppi);
@@ -208,9 +240,15 @@ export class BLEPPGHandler {
     return this.processor.getConsecutivePeakCount();
   }
 
-  /** Reset all state (filter, peak detector, counters, status). */
+  /** The device's sample rate as reconstructed from the stream (Hz). */
+  get estimatedSampleRateHz(): number {
+    return this.clock.sampleRateHz;
+  }
+
+  /** Reset all state (filter, peak detector, sample clock, counters, status). */
   reset(): void {
     this.processor.reset();
+    this.clock.reset();
     this._fingerPresent = false;
     this.sampleCount = 0;
     this.consecutiveZeros = 0;

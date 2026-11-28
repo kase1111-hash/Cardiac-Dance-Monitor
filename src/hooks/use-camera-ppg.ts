@@ -4,6 +4,8 @@
  * Per SPEC Section 1.4:
  * - Rear camera at 30 fps with flash ON
  * - Red channel extraction (mean intensity per frame)
+ * - Inverted: the fingertip gets darker with each pulse, so the systolic
+ *   peak is a minimum of the raw red mean (see createCameraPPGProcessor)
  * - Butterworth 2nd order bandpass 0.5–4 Hz
  * - Peak detection with 300ms minimum inter-peak
  * - Feed PPIs into same quality gate as BLE
@@ -43,6 +45,19 @@ export const CAMERA_MIN_PULSE_AMPLITUDE = 1.5;
 /** If no frame arrives this long after connect(), the camera is not coming. */
 const CAMERA_START_TIMEOUT_MS = 8000;
 
+/**
+ * The camera's beat extractor, exactly as the hook configures it (exported
+ * so tests exercise the shipping configuration). The red mean is raw light
+ * intensity, which DIPS with each pulse, so it is inverted before peak
+ * detection — see PPGProcessorOptions.invert.
+ */
+export function createCameraPPGProcessor(): PPGProcessor {
+  return new PPGProcessor(CAMERA_FPS, {
+    minAmplitude: CAMERA_MIN_PULSE_AMPLITUDE,
+    invert: true,
+  });
+}
+
 export type CameraPPGState = 'idle' | 'detecting' | 'recording';
 
 export interface CameraPPGResult extends PulseOxInterface {
@@ -72,7 +87,7 @@ export function useCameraPPG(
 
   const processor = useRef<PPGProcessor | null>(null);
   if (!processor.current) {
-    processor.current = new PPGProcessor(CAMERA_FPS, { minAmplitude: CAMERA_MIN_PULSE_AMPLITUDE });
+    processor.current = createCameraPPGProcessor();
   }
   const qualityGate = useRef(new QualityGate(deviationTolerance));
   const isActive = useRef(false);

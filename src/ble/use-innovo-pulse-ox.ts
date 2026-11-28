@@ -358,6 +358,9 @@ export function useInnovoPulseOx(
 
         lastNotificationAtRef.current = Date.now();
         const bytes = base64ToBytes(characteristic.value);
+        // Arrival time only: the handler rebuilds the device's sample clock
+        // from it, so Bluetooth batching and render stalls stay out of the
+        // beat intervals.
         handler.current.handleNotification(bytes, Date.now());
       },
       'txn_innovo_ppg',
